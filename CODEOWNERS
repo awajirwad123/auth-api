@@ -1,0 +1,8 @@
+# CODEOWNERS
+# Each line is a file pattern followed by one or more owners.
+# Platform team owns all auth and user routes.
+
+*                   @platform-team
+/migrations/        @platform-team @dba-team
+/tests/             @platform-team @qa-team
+openapi.yaml        @platform-team @api-governance

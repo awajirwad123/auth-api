@@ -1,0 +1,175 @@
+openapi: "3.1.0"
+info:
+  title: Auth API
+  version: "2.4.0"
+  description: >
+    Stateless JWT authentication service. Issues RS256-signed access tokens
+    (15-minute TTL) and rotating refresh tokens (7-day TTL).
+
+servers:
+  - url: https://auth.internal.example.com
+    description: Production
+  - url: http://localhost:5001
+    description: Local development
+
+paths:
+  /auth/login:
+    post:
+      operationId: login
+      summary: Exchange credentials for JWT tokens
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Tokens issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          description: Invalid credentials
+        "429":
+          description: Rate limit exceeded (5 attempts per minute per IP)
+
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke a refresh token
+      tags: [auth]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+      responses:
+        "204":
+          description: Token revoked
+        "401":
+          description: Token invalid or already revoked
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      summary: Obtain a new access token using a valid refresh token
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          description: Refresh token expired or revoked
+
+  /auth/.well-known/jwks:
+    get:
+      operationId: getJwks
+      summary: Return RS256 public key set for token validation
+      tags: [auth]
+      responses:
+        "200":
+          description: JWKS document
+
+  /users/{id}:
+    get:
+      operationId: getUserProfile
+      summary: Retrieve user profile by ID
+      tags: [users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "404":
+          description: User not found
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address (RFC 5322 compliant)
+        password:
+          type: string
+          minLength: 8
+          description: Plain-text password (transmitted over TLS only)
+
+    LogoutRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+
+    TokenPair:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: RS256-signed JWT access token (15-minute TTL)
+        refresh_token:
+          type: string
+          description: Opaque refresh token (7-day TTL)
+        expires_in:
+          type: integer
+          example: 900
+
+    UserProfile:
+      type: object
+      required: [id, email, name, roles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
