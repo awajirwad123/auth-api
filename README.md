@@ -2,6 +2,13 @@
 
 A stateless JSON Web Token authentication service built with Python and Flask.
 
+
+## Architecture Diagram
+
+![auth-api architecture diagram](docs/architecture.png)
+
+*JWT authentication flow: client → auth-api → Postgres/Redis, JWKS served to consumers*
+
 ## Purpose
 
 `auth-api` handles all authentication and session management for the platform.
